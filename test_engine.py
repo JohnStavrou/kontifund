@@ -1,0 +1,126 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from engine import Account, Rules, buy_and_hold, signal, simulate, stats
+
+FREE = Account(start_cash=1000, cost_pct_per_trade=0)
+# Tiny averages so small hand-made examples trigger trades.
+TINY = dict(trend_days=3, fast_days=1, slow_days=2)
+
+
+def frame(closes, opens=None, lows=None):
+    closes = np.array(closes, float)
+    opens = closes if opens is None else np.array(opens, float)
+    lows = np.minimum(opens, closes) if lows is None else np.array(lows, float)
+    return pd.DataFrame({"Open": opens, "High": np.maximum(opens, closes), "Low": lows,
+                         "Close": closes}, index=pd.bdate_range("2020-01-01", periods=len(closes)))
+
+
+def random_prices(n=1500, seed=1):
+    rng = np.random.default_rng(seed)
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, n)))
+    open_ = np.concatenate([[100], close[:-1]]) * np.exp(rng.normal(0, 0.004, n))
+    low = np.minimum(open_, close) * (1 - np.abs(rng.normal(0, 0.004, n)))
+    return frame(close, open_, low)
+
+
+def test_buys_at_next_open_and_sells_at_next_open():
+    #               signal true at close of day 3 ->      buy day 4;  false day 5 -> sell day 6
+    p = frame([10, 10, 10, 11, 12, 9.5, 9, 9], opens=[10, 10, 10, 10, 11.5, 12, 9.4, 9])
+    r = simulate(p, Rules(**TINY, stop_loss_pct=50, position_pct=100, kill_switch_pct=None), FREE, 3)
+    assert len(r.trades) == 1
+    t = r.trades[0]
+    assert (t["entry_date"], t["entry_price"]) == (p.index[4], 11.5)
+    assert (t["exit_date"], t["exit_price"]) == (p.index[6], 9.4)
+    assert r.equity.iloc[-1] == pytest.approx(1000 * 9.4 / 11.5)
+
+
+def test_costs_are_charged_on_both_sides():
+    p = frame([10, 10, 10, 11, 12, 9.5, 9, 9], opens=[10, 10, 10, 10, 11.5, 12, 9.4, 9])
+    r = simulate(p, Rules(**TINY, stop_loss_pct=50, position_pct=100, kill_switch_pct=None),
+                 Account(1000, 1.0), 3)
+    assert r.equity.iloc[-1] == pytest.approx(1000 / (11.5 * 1.01) * 9.4 * 0.99)
+
+
+def test_position_size_leaves_the_rest_in_cash():
+    p = frame([10, 10, 10, 11, 12, 13], opens=[10, 10, 10, 10, 10, 12])
+    r = simulate(p, Rules(**TINY, position_pct=25, kill_switch_pct=None), FREE, 3)
+    assert r.trades[0]["spent"] == 250
+    assert r.equity.iloc[-1] == pytest.approx(750 + 250 * 13 / 10)
+
+
+def test_stop_fills_at_stop_price_or_at_a_worse_open():
+    rules = Rules(**TINY, stop_loss_pct=10, position_pct=100, kill_switch_pct=None)
+    inside = frame([10, 10, 10, 11, 12, 12], opens=[10, 10, 10, 10, 10, 11],
+                   lows=[10, 10, 10, 10, 10, 8.5])
+    t = simulate(inside, rules, FREE, 3).trades[0]
+    assert t["reason"] == "stop-loss" and t["exit_price"] == pytest.approx(9)
+    gap = frame([10, 10, 10, 11, 12, 8], opens=[10, 10, 10, 10, 10, 7.5],
+                lows=[10, 10, 10, 10, 10, 7])
+    assert simulate(gap, rules, FREE, 3).trades[0]["exit_price"] == 7.5
+
+
+def test_after_a_stop_it_waits_for_the_rules_to_reset():
+    # Signal stays true after the stop on day 5, so no re-buy until it goes false then true.
+    closes = [10, 10, 10, 11, 12, 13, 14, 15, 5, 5, 5, 8, 9]
+    lows = list(closes)
+    lows[5] = 1
+    p = frame(closes, lows=lows)
+    r = simulate(p, Rules(**TINY, stop_loss_pct=10, position_pct=100, kill_switch_pct=None), FREE, 3)
+    assert [t["entry_date"] for t in r.trades] == [p.index[4], p.index[12]]
+
+
+def test_kill_switch_sells_and_never_trades_again():
+    p = frame([10, 10, 10, 11, 12, 13, 10, 10, 10, 11, 12, 13, 14],
+              lows=[10, 10, 10, 11, 12, 13, 10, 10, 10, 11, 12, 13, 14])
+    r = simulate(p, Rules(**TINY, stop_loss_pct=50, position_pct=100, kill_switch_pct=15), FREE, 3)
+    assert r.halted_on == p.index[6]
+    assert len(r.trades) == 1 and r.trades[0]["reason"] == "kill switch"
+    assert r.equity.iloc[-1] == r.equity.iloc[-2]
+
+
+def test_future_prices_cannot_change_past_results():
+    p = random_prices()
+    changed = p.copy()
+    changed.iloc[900:] *= 3
+    rules, acct = Rules(position_pct=100), Account()
+    a, b = simulate(p, rules, acct, 200), simulate(changed, rules, acct, 200)
+    pd.testing.assert_series_equal(a.equity.iloc[:700], b.equity.iloc[:700])
+
+
+def test_matches_an_independent_calculation():
+    """No costs, stop, or kill switch: compare with a separate vectorised version."""
+    p = random_prices()
+    rules = Rules(position_pct=100, stop_loss_pct=99.9, kill_switch_pct=None)
+    held = pd.Series(signal(p, rules), index=p.index).shift(1, fill_value=False)  # held during day
+    before = held.shift(1, fill_value=False)
+    prev = p["Close"].shift(1)
+    growth = pd.Series(1.0, index=p.index)
+    growth[held & before] = p["Close"] / prev
+    growth[held & ~before] = p["Close"] / p["Open"]
+    growth[~held & before] = p["Open"] / prev
+    expected = 1000 * growth.iloc[200:].cumprod()
+    # If already "held" at the start, day one is an entry at the open in the simulation.
+    if held.iloc[200] and before.iloc[200]:
+        expected *= (p["Close"] / p["Open"]).iloc[200] / growth.iloc[200]
+    elif before.iloc[200]:
+        expected /= growth.iloc[200]
+    got = simulate(p, rules, FREE, 200)
+    assert len(got.trades) > 5
+    np.testing.assert_allclose(got.equity, expected, rtol=1e-9)
+
+
+def test_profits_add_up_to_the_account_change():
+    p = random_prices(seed=5)
+    r = simulate(p, Rules(), Account(), 200)
+    assert sum(t["profit"] for t in r.trades) == pytest.approx(r.equity.iloc[-1] - 10_000)
+
+
+def test_stats_and_buy_and_hold():
+    p = frame([10, 10, 20, 10, 30])
+    s = stats(buy_and_hold(p, FREE, 1))
+    assert s["total_pct"] == pytest.approx(200)
+    assert s["worst_drop_pct"] == pytest.approx(-50)
+    half = buy_and_hold(p, FREE, 1, position_pct=50)
+    assert half.equity.iloc[-1] == pytest.approx(2000)

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Paper trading monitor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 12l4-5 3 3 6-8' fill='none' stroke='%23257de0' stroke-width='2.2'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <h1>Paper trading monitor</h1>
+    <nav aria-label="Pages">
+      <a href="#live">Live</a>
+      <a href="#backtest">Backtest</a>
+    </nav>
+    <p id="updated" role="status">Loading…</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="alerts"></div>
+
+  <section id="live" hidden>
+    <div id="cards" role="group" aria-label="Choose a fund"></div>
+
+    <div class="split">
+      <div class="panel">
+        <h2 id="priceTitle"></h2>
+        <div id="priceChart"></div>
+        <p class="note">Shaded days are when both rules were met, so the bot would want to hold.</p>
+      </div>
+      <div class="panel">
+        <h2>Why</h2>
+        <p id="nextText"></p>
+        <table id="checks" class="plain"></table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Paper account against buy-and-hold</h2>
+      <div id="accountChart"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Trades</h2>
+      <div class="scroll"><table id="liveTrades"></table></div>
+    </div>
+
+    <div class="panel">
+      <h2>Decision log</h2>
+      <p class="note">Written once, after each market close, and never changed.</p>
+      <div class="scroll tall"><table id="log"></table></div>
+    </div>
+  </section>
+
+  <section id="backtest" hidden>
+    <h2 class="lead" id="headline"></h2>
+    <p id="leadText"></p>
+    <div class="panel">
+      <div class="scroll"><table id="overview"></table></div>
+      <p class="note">Returns are per year, after estimated trading costs, with dividends included. Worst drop is the largest fall from a previous high.</p>
+    </div>
+    <div id="tabs" role="group" aria-label="Choose a fund"></div>
+    <div class="panel">
+      <h2 id="growthTitle"></h2>
+      <div id="growthChart"></div>
+      <p class="note" id="growthNote"></p>
+    </div>
+    <div class="panel">
+      <h2>Full results</h2>
+      <div class="scroll"><table id="stats"></table></div>
+    </div>
+    <div class="panel">
+      <h2>Was it luck?</h2>
+      <p id="luckText"></p>
+      <div class="scroll"><table id="luck"></table></div>
+    </div>
+    <details class="panel">
+      <summary id="testTradesTitle"></summary>
+      <div class="scroll tall"><table id="testTrades"></table></div>
+    </details>
+    <div class="panel">
+      <h2>How the test works</h2>
+      <ul id="method"></ul>
+    </div>
+  </section>
+
+  <footer>Fake money, real prices from Yahoo Finance. This page can't place real trades. Not investment advice.</footer>
+</main>
+<script src="chart.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
