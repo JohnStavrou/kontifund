@@ -19,8 +19,23 @@ def long_date(d):
     return f"{d:%A} {d.day} {d:%B}"
 
 
-def message(stock):
+def how_much(live):
+    """The size of the trade. Shares are an estimate, because the opening price isn't known yet."""
+    stock, account = live["stock"], live["account"]
+    if stock["next"]["action"] == "sell":
+        worth = stock["position"]["value"]
+        return (f"everything it holds, about {worth / stock['price']:,.2f} shares, worth ${worth:,.2f} "
+                "at the last closing price, before fees.")
+    share = live["rules"]["position_pct"]
+    spend = stock["value"] * share / 100  # before a buy, the whole account is cash
+    shares = (spend - account["fee_per_trade"]) / (stock["price"] * (1 + account["cost_pct_per_trade"] / 100))
+    return (f"${spend:,.2f}, which is {'all' if share == 100 else f'{share}%'} of its fake money. After fees, "
+            f"that buys about {shares:,.2f} shares at the last closing price.")
+
+
+def message(live):
     """Returns (title, body), or None when there is nothing to trade or the decision isn't final."""
+    stock = live["stock"]
     n = stock["next"]
     if n["provisional"] or n["action"] not in ("buy", "sell"):
         return None
@@ -35,9 +50,11 @@ def message(stock):
         "kill switch": f"{closed}, and the account has fallen far enough from its peak to trigger the "
                        "kill switch. The bot will stop trading for good.",
     }.get(n["why"], f"{closed}. The bot's reason: {n['why']}.")
+    # The title is how a decision is recognised as already sent, so nothing that can change goes in it.
     title = f"The bot will {does} at the open on {long_date(local)}"
     body = (f"The bot plans to {does}, with fake money, when the US market opens on {long_date(local)} "
             f"at {local:%H:%M} New York time ({opens:%H:%M} UTC).\n\n"
+            f"**How much:** {how_much(live)}\n\n"
             f"**Why:** {why}\n\n"
             f"This describes a practice account. It isn't advice about your own money.\n\n"
             f"[Open the dashboard]({DASHBOARD})")
@@ -59,7 +76,7 @@ def send(title, body, owner):
 
 
 def main():
-    found = message(json.loads(OUT.read_text(encoding="utf-8"))["stock"])
+    found = message(json.loads(OUT.read_text(encoding="utf-8")))
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER")  # set only on GitHub
     if not found:
         print("Nothing to trade, so there is no message")
