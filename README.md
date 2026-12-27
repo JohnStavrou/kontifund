@@ -26,6 +26,8 @@ GitHub Actions runs `run.py` about once an hour while the US market is open and 
 2. `backtest.py` refreshes the test on other companies.
 3. `bot.py` updates the paper account and adds each day's decision to `state/decisions.csv`.
 4. The `site` folder is published on GitHub Pages.
+5. `notify.py` opens a GitHub issue when the bot has decided to buy or sell. It mentions the
+   repository's owner, so GitHub emails them. Other days send nothing.
 
 Decisions are made after the market's close and carried out at the next open. If a run fails, the
 dashboard keeps the last good numbers and warns you once they are over 30 hours old.

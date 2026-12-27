@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write      # save the decision log
+  issues: write        # tell the owner about buys and sells
   pages: write         # publish the dashboard
   id-token: write
 
@@ -32,7 +33,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
-      - run: python run.py
+      - id: bot
+        run: python run.py
       - name: Save the decision log
         run: |
           git config user.name "github-actions[bot]"
@@ -45,3 +47,8 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v5
+      - name: Email the owner when the bot will buy or sell
+        if: ${{ !cancelled() && steps.bot.outcome == 'success' }}   # even if publishing failed
+        run: python notify.py
+        env:
+          GH_TOKEN: ${{ github.token }}
