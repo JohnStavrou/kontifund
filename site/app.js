@@ -4,6 +4,7 @@ const minus = s => String(s).replace("-", "−");
 const pct = (v, digits = 1) => v == null ? "–" : minus((Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v).toFixed(digits)) + "%";
 const signed = (v, digits = 2) => (v >= 0.5 * 10 ** -digits ? "+" : "") + pct(v, digits);
 const money = (currency, digits) => v => new Intl.NumberFormat("en-GB", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v).replace("-", "−");
+const gained = currency => v => new Intl.NumberFormat("en-GB", { style: "currency", currency, currencyDisplay: "narrowSymbol", signDisplay: "exceptZero" }).format(v).replace("-", "−");
 const date = (d, options) => new Date(d + "T12:00").toLocaleDateString("en-GB", options);
 const dayName = d => date(d, { weekday: "long", day: "numeric", month: "long" });
 const shortDate = d => date(d, { day: "numeric", month: "short" });
@@ -148,8 +149,11 @@ function renderLive() {
   table("liveTrades", ["Bought", "Price", "Sold", "Price", "Profit", "Return", "Why it sold"],
     [...f.trades].reverse().map(t => [fullDate(t.entry_date), cash(t.entry_price), t.exit_date ? fullDate(t.exit_date) : "Still holding", t.exit_date ? cash(t.exit_price) : "–", cash(t.profit), signed(t.return_pct), t.exit_date ? t.reason[0].toUpperCase() + t.reason.slice(1) : "–"]),
     f.started || n.action !== "buy" ? "No trades yet. The bot is waiting for the price to close above the buy line." : "No trades yet. The first one is planned for the next market open.");
-  table("log", ["After the close on", "Decision", "Why", "Closing price", "Buy line", "Sell line", "Written down"],
-    f.log.map(d => [fullDate(d.decided_after), DID[d.action], REASON[d.why] || d.why, cash(+d.close), cash(+d.buy_line), cash(+d.sell_line), `${shortDate(d.recorded_at.slice(0, 10))}, ${d.recorded_at.slice(11, 16)} UTC`]),
+  // Each day's change in the account. The day before trading starts has none.
+  const { dates, rules: values } = f.equity, change$ = gained(f.currency);
+  const dayChange = d => { const i = dates.indexOf(d), v = i > 0 ? values[i] - values[i - 1] : null; return v == null ? "–" : el("span", tone(v), change$(v)); };
+  table("log", ["After the close on", "Decision", "Gained or lost that day", "Why", "Closing price", "Buy line", "Sell line", "Written down"],
+    f.log.map(d => [fullDate(d.decided_after), DID[d.action], dayChange(d.decided_after), REASON[d.why] || d.why, cash(+d.close), cash(+d.buy_line), cash(+d.sell_line), `${shortDate(d.recorded_at.slice(0, 10))}, ${d.recorded_at.slice(11, 16)} UTC`]),
     "The first entry comes after the next market close.");
 }
 
