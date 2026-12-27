@@ -1,8 +1,11 @@
-"""Trading simulation.
+"""Trading rule and simulation.
+
+The rule: buy once the price closes above the buy line, sell once it closes below the sell line.
+The lines sit a small buffer above and below the long-term average price.
 
 Order of events each day:
   1. At the open, carry out whatever was decided at the previous close.
-  2. During the day, sell if the low touches the stop-loss price.
+  2. During the day, sell if the low touches the stop-loss price (if there is one).
   3. At the close, value the account, check the kill switch, and decide for tomorrow.
 
 Decisions only use prices up to that day's close and trade at the NEXT open,
@@ -18,11 +21,16 @@ import pandas as pd
 @dataclass(frozen=True)
 class Rules:
     trend_days: int = 200
-    fast_days: int = 20
-    slow_days: int = 50
-    stop_loss_pct: float = 8
-    position_pct: float = 25
-    kill_switch_pct: float | None = 15
+    buffer_pct: float = 3
+    position_pct: float = 100
+    stop_loss_pct: float = 0           # 0 means no stop-loss
+    kill_switch_pct: float | None = 40
+
+    @property
+    def label(self):
+        stop = f", {self.stop_loss_pct:g}% stop" if self.stop_loss_pct else ""
+        return (f"{self.trend_days}-day average, {self.buffer_pct:g}% buffer, "
+                f"{self.position_pct:g}% invested{stop}")
 
 
 @dataclass(frozen=True)
@@ -34,44 +42,42 @@ class Account:
 
 @dataclass
 class Result:
-    equity: pd.Series      # account value at each close
+    equity: pd.Series             # account value at each close
     trades: list[dict]
-    halted_on: object      # date the kill switch fired, or None
+    halted_on: object             # date the kill switch fired, or None
     days_invested: int
     start_cash: float
     decisions: list[tuple] = ()   # (date, action, why) at each close, from the day before the start
     position: dict | None = None  # what is held after the last day
 
 
-def averages(prices: pd.DataFrame, rules: Rules) -> pd.DataFrame:
-    close = prices["Close"]
-    return pd.DataFrame({"trend": close.rolling(rules.trend_days).mean(),
-                         "fast": close.rolling(rules.fast_days).mean(),
-                         "slow": close.rolling(rules.slow_days).mean()})
-
-
-def conditions(prices: pd.DataFrame, rules: Rules) -> tuple[np.ndarray, np.ndarray]:
-    avg = averages(prices, rules)
-    return (prices["Close"] > avg["trend"]).to_numpy(), (avg["fast"] > avg["slow"]).to_numpy()
+def lines(prices: pd.DataFrame, rules: Rules) -> pd.DataFrame:
+    average = prices["Close"].rolling(rules.trend_days).mean()
+    return pd.DataFrame({"average": average, "buy_line": average * (1 + rules.buffer_pct / 100),
+                         "sell_line": average * (1 - rules.buffer_pct / 100)})
 
 
 def signal(prices: pd.DataFrame, rules: Rules) -> np.ndarray:
-    above_trend, fast_above_slow = conditions(prices, rules)
-    return above_trend & fast_above_slow
+    """True on days the rule wants to be invested. Between the lines it keeps its last answer."""
+    at, close = lines(prices, rules), prices["Close"]
+    wants = pd.Series(np.nan, index=prices.index)
+    wants[close > at["buy_line"]] = 1.0
+    wants[close < at["sell_line"]] = 0.0
+    return (wants.ffill() == 1.0).to_numpy()
 
 
 def simulate(prices, rules, account, start, end=None) -> Result:
-    """Run the rules on rows start..end (end excluded). Needs start >= 1.
+    """Run the rule on rows start..end (end excluded). Needs start >= 1.
 
     start may equal len(prices): nothing has traded yet, but there is a first decision.
     """
     end = len(prices) if end is None else end
     if start < 1:
         raise ValueError("start must be at least 1: the first trade needs a prior close")
-    above_trend, fast_above_slow = conditions(prices, rules)
-    ok = above_trend & fast_above_slow
+    ok, at = signal(prices, rules), lines(prices, rules)
     dates = prices.index
     opens, lows, closes = (prices[c].to_numpy() for c in ("Open", "Low", "Close"))
+    above, below = closes > at["buy_line"].to_numpy(), closes < at["sell_line"].to_numpy()
     cost = account.cost_pct_per_trade / 100
     daily_interest = (1 + account.cash_interest_pct / 100) ** (1 / 252) - 1
 
@@ -82,16 +88,15 @@ def simulate(prices, rules, account, start, end=None) -> Result:
 
     def decide(i):
         """Choose tomorrow's action at the close of day i."""
+        blocked = halted_on is not None or wait_for_reset
         if halted_on is not None:
             why = "kill switch"
-        elif not ok[i]:
-            why = "trend" if fast_above_slow[i] else "averages" if above_trend[i] else "both"
+        elif ok[i] and wait_for_reset:
+            why = "waiting after stop"
         else:
-            why = "waiting after stop" if wait_for_reset else "rules met"
-        if units:
-            action = "hold" if why == "rules met" else "sell"
-        else:
-            action = "buy" if why == "rules met" else "wait"
+            why = "above buy line" if above[i] else "below sell line" if below[i] else "between lines"
+        invest = ok[i] and not blocked
+        action = ("hold" if invest else "sell") if units else ("buy" if invest else "wait")
         decisions.append((dates[i], action, why))
         return action
 
@@ -109,13 +114,13 @@ def simulate(prices, rules, account, start, end=None) -> Result:
     for i in range(start, end):
         cash *= 1 + daily_interest
         if order == "sell":
-            sell(i, opens[i], "kill switch" if halted_on is not None else "rule ended")
+            sell(i, opens[i], "kill switch" if halted_on is not None else "fell below the sell line")
         elif order == "buy":
             spent = cash * rules.position_pct / 100
             units = spent / (opens[i] * (1 + cost))
             cash -= spent
             entry = {"entry_date": dates[i], "entry_price": opens[i], "spent": spent}
-            stop = opens[i] * (1 - rules.stop_loss_pct / 100)
+            stop = opens[i] * (1 - rules.stop_loss_pct / 100) if rules.stop_loss_pct else 0.0
 
         if units:
             invested += 1
@@ -138,7 +143,7 @@ def simulate(prices, rules, account, start, end=None) -> Result:
     position = None
     if units:
         value = units * closes[end - 1]
-        position = {**entry, "units": units, "stop_price": stop, "value": value}
+        position = {**entry, "units": units, "stop_price": stop or None, "value": value}
         trades.append({**entry, "exit_date": None, "exit_price": closes[end - 1],
                        "reason": "still open", "profit": value - entry["spent"],
                        "return_pct": (value / entry["spent"] - 1) * 100})
@@ -146,15 +151,11 @@ def simulate(prices, rules, account, start, end=None) -> Result:
                   invested, account.start_cash, decisions, position)
 
 
-def buy_and_hold(prices, account, start, end=None, position_pct=100) -> Result:
-    """Buy once at the first open and never sell."""
+def buy_and_hold(prices, account, start, end=None) -> Result:
+    """Put everything in at the first open and never sell."""
     end = len(prices) if end is None else end
-    spent = account.start_cash * position_pct / 100
-    units = spent / (prices["Open"].iloc[start] * (1 + account.cost_pct_per_trade / 100))
-    days = np.arange(1, end - start + 1)
-    cash = (account.start_cash - spent) * (1 + account.cash_interest_pct / 100) ** (days / 252)
-    return Result(cash + units * prices["Close"].iloc[start:end], [], None,
-                  end - start, account.start_cash)
+    units = account.start_cash / (prices["Open"].iloc[start] * (1 + account.cost_pct_per_trade / 100))
+    return Result(units * prices["Close"].iloc[start:end], [], None, end - start, account.start_cash)
 
 
 def stats(result: Result) -> dict:
@@ -172,6 +173,5 @@ def stats(result: Result) -> dict:
         "invested_pct": result.days_invested / len(result.equity) * 100,
         "trades": len(result.trades),
         "win_pct": 100 * sum(t["profit"] > 0 for t in closed) / len(closed) if closed else None,
-        "stops": sum(t["reason"] == "stop-loss" for t in closed),
         "halted_on": result.halted_on,
     }

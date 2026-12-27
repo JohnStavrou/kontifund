@@ -5,8 +5,8 @@ import pytest
 from engine import Account, Rules, buy_and_hold, signal, simulate, stats
 
 FREE = Account(start_cash=1000, cost_pct_per_trade=0)
-# Tiny averages so small hand-made examples trigger trades.
-TINY = dict(trend_days=3, fast_days=1, slow_days=2)
+# A tiny average and no buffer, so small hand-made examples trigger trades.
+TINY = dict(trend_days=3, buffer_pct=0)
 
 
 def frame(closes, opens=None, lows=None):
@@ -34,6 +34,20 @@ def test_buys_at_next_open_and_sells_at_next_open():
     assert (t["entry_date"], t["entry_price"]) == (p.index[4], 11.5)
     assert (t["exit_date"], t["exit_price"]) == (p.index[6], 9.4)
     assert r.equity.iloc[-1] == pytest.approx(1000 * 9.4 / 11.5)
+
+
+def test_between_the_lines_it_keeps_its_last_answer():
+    p = random_prices(seed=2)
+    rules, close = Rules(trend_days=50, buffer_pct=3), p["Close"].tolist()
+    state, expected = False, []
+    for i, price in enumerate(close):  # a plain, separate version of the rule
+        if i >= 49:
+            average = sum(close[i - 49:i + 1]) / 50
+            state = True if price > average * 1.03 else False if price < average * 0.97 else state
+        expected.append(state)
+    assert signal(p, rules).tolist() == expected
+    no_buffer = signal(p, Rules(trend_days=50, buffer_pct=0))
+    assert 2 < np.diff(np.array(expected, int)).__abs__().sum() < np.abs(np.diff(no_buffer.astype(int))).sum()
 
 
 def test_costs_are_charged_on_both_sides():
@@ -84,7 +98,7 @@ def test_future_prices_cannot_change_past_results():
     p = random_prices()
     changed = p.copy()
     changed.iloc[900:] *= 3
-    rules, acct = Rules(position_pct=100), Account()
+    rules, acct = Rules(buffer_pct=1), Account()
     a, b = simulate(p, rules, acct, 200), simulate(changed, rules, acct, 200)
     pd.testing.assert_series_equal(a.equity.iloc[:700], b.equity.iloc[:700])
 
@@ -92,7 +106,7 @@ def test_future_prices_cannot_change_past_results():
 def test_matches_an_independent_calculation():
     """No costs, stop, or kill switch: compare with a separate vectorised version."""
     p = random_prices()
-    rules = Rules(position_pct=100, stop_loss_pct=99.9, kill_switch_pct=None)
+    rules = Rules(buffer_pct=0, kill_switch_pct=None)
     held = pd.Series(signal(p, rules), index=p.index).shift(1, fill_value=False)  # held during day
     before = held.shift(1, fill_value=False)
     prev = p["Close"].shift(1)
@@ -113,7 +127,8 @@ def test_matches_an_independent_calculation():
 
 def test_profits_add_up_to_the_account_change():
     p = random_prices(seed=5)
-    r = simulate(p, Rules(), Account(), 200)
+    r = simulate(p, Rules(buffer_pct=1, stop_loss_pct=8), Account(), 200)
+    assert len(r.trades) > 3
     assert sum(t["profit"] for t in r.trades) == pytest.approx(r.equity.iloc[-1] - 10_000)
 
 
@@ -122,5 +137,3 @@ def test_stats_and_buy_and_hold():
     s = stats(buy_and_hold(p, FREE, 1))
     assert s["total_pct"] == pytest.approx(200)
     assert s["worst_drop_pct"] == pytest.approx(-50)
-    half = buy_and_hold(p, FREE, 1, position_pct=50)
-    assert half.equity.iloc[-1] == pytest.approx(2000)

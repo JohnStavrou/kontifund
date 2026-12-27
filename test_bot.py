@@ -52,8 +52,8 @@ def test_market_close_uses_each_exchanges_own_clock():
 
 def test_decisions_are_logged_once_and_never_rewritten(tmp_path):
     path = tmp_path / "log" / "decisions.csv"
-    d = dict(fund="SPY", decided_after="2026-12-24", close=1, trend_avg=1, fast_avg=1,
-             slow_avg=1, action="buy", why="rules met")
+    d = dict(fund="SPY", decided_after="2026-12-24", close=1, average=1, buy_line=1,
+             sell_line=1, action="buy", why="above buy line", rules="A")
     update_log([d], utc(2026, 12, 27), path)
     before = path.read_text()
     rows, changed = update_log([{**d, "action": "wait"}], utc(2026, 12, 28), path)
@@ -62,15 +62,25 @@ def test_decisions_are_logged_once_and_never_rewritten(tmp_path):
     assert len(rows) == 2 and not changed
 
 
+def test_new_rules_start_new_log_entries(tmp_path):
+    path = tmp_path / "decisions.csv"
+    d = dict(fund="SPY", decided_after="2026-12-24", close=1, average=1, buy_line=1,
+             sell_line=1, action="buy", why="above buy line", rules="A")
+    update_log([d], utc(2026, 12, 27), path)
+    rows, changed = update_log([{**d, "action": "wait", "rules": "B"}], utc(2026, 12, 28), path)
+    assert [r["rules"] for r in rows] == ["A", "B"] and not changed
+    assert len(path.read_text().splitlines()) == 3
+
+
 def test_every_trade_follows_the_previous_days_decision():
     p = random_prices(seed=3)
-    r = simulate(p, Rules(), Account(), 200)
+    r = simulate(p, Rules(buffer_pct=0), Account(), 200)
     said = {d: a for d, a, _ in r.decisions}
     yesterday = dict(zip(p.index[1:], p.index))
     assert len(r.trades) > 5
     for t in r.trades:
         assert said[yesterday[t["entry_date"]]] == "buy"
-        if t["reason"] == "rule ended":
+        if t["reason"] == "fell below the sell line":
             assert said[yesterday[t["exit_date"]]] == "sell"
 
 

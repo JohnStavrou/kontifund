@@ -1,0 +1,4 @@
+recorded_at,fund,decided_after,close,trend_avg,fast_avg,slow_avg,action,why
+2026-12-27T00:08:07Z,SPY,2026-12-24,740.23,732.8497,720.6963,736.4476,wait,averages
+2026-12-27T00:08:07Z,VT,2026-12-24,150.92,153.2602,148.929,152.0124,wait,both
+2026-12-27T00:08:07Z,VWCE,2026-12-23,170.36,162.922,166.031,167.7492,wait,averages

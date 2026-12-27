@@ -15,9 +15,9 @@ DATA = HERE / "data"
 FUNDS = {
     "SPY": {"ticker": "SPY", "about": "500 large US companies", "currency": "USD",
             "timezone": "America/New_York", "close": time(16, 0)},
-    "VT": {"ticker": "VT", "about": "Global shares, US-listed", "currency": "USD",
+    "VT": {"ticker": "VT", "about": "Companies worldwide, in dollars", "currency": "USD",
            "timezone": "America/New_York", "close": time(16, 0)},
-    "VWCE": {"ticker": "VWCE.DE", "about": "Global shares, Xetra-listed", "currency": "EUR",
+    "VWCE": {"ticker": "VWCE.DE", "about": "Companies worldwide, in euros", "currency": "EUR",
              "timezone": "Europe/Berlin", "close": time(17, 35)},
 }
 COLUMNS = ["Open", "High", "Low", "Close"]

@@ -1,5 +1,5 @@
 // A small line chart: legend, crosshair with one tooltip for all series, optional shading and trade markers.
-function lineChart(box, { dates, series, format, log = false, shaded, markers = [], endLabels = series, label, height = 300 }) {
+function lineChart(box, { dates, series, format, log = false, shaded, markers = [], label, height = 300 }) {
   const NS = "http://www.w3.org/2000/svg", n = dates.length;
   const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text != null) e.textContent = text; return e; };
   const key = s => { const k = el("i", "key"); k.style.borderColor = `var(${s.color})`; return k; };
@@ -60,9 +60,10 @@ function lineChart(box, { dates, series, format, log = false, shaded, markers = 
   series.forEach(s => add("path", { d: s.values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(""), fill: "none", stroke: `var(${s.color})`, "stroke-width": 2, "stroke-linejoin": "round" }));
 
   let prev = -Infinity;
-  endLabels.map(s => s.values[n - 1]).sort((a, b) => b - a).forEach(v => {
+  [...series].sort((a, b) => b.values[n - 1] - a.values[n - 1]).forEach(s => {
+    const v = s.values[n - 1];
     prev = Math.max(y(v) + 4, prev + 15);
-    add("text", { x: W - m.r + 8, y: prev, style: "fill:var(--ink)" }, format(v, true));
+    add("text", { x: W - m.r + 8, y: prev, style: "fill:var(--ink)" }, s.end || format(v, true));
   });
 
   markers.forEach(({ date, price, side }) => {
@@ -70,7 +71,7 @@ function lineChart(box, { dates, series, format, log = false, shaded, markers = 
     if (i < 0) return;
     const px = x(i), py = y(price), d = side === "buy" ? 1 : -1;
     add("path", { d: `M${px} ${py + 4 * d}l6 ${11 * d}h-12z`, fill: "var(--ink)", stroke: "var(--surface)", "stroke-width": 2 });
-    add("text", { x: px, y: py + (d > 0 ? 30 : -19), "text-anchor": "middle", class: "mark" }, side === "buy" ? "Buy" : "Sell");
+    if (W > 480) add("text", { x: px, y: py + (d > 0 ? 30 : -19), "text-anchor": "middle", class: "mark" }, side === "buy" ? "Buy" : "Sell");
   });
 
   const hair = add("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", visibility: "hidden" });

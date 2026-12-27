@@ -1,0 +1,198 @@
+{
+ "rules_tried": 46,
+ "older_markets": 11,
+ "winner": "200-day average, 3% buffer",
+ "old": "20-day above 50-day, price above 200-day",
+ "old_rank": 44,
+ "hold_rank": 38,
+ "through": "2026-12-25",
+ "unseen": {
+  "SPY": {
+   "winner": {
+    "yearly_pct": 10.464418830097678,
+    "worst_drop_pct": -20.75536448176898,
+    "sharpe": 0.8391561702042898
+   },
+   "hold": {
+    "yearly_pct": 14.551614513117507,
+    "worst_drop_pct": -33.71724998012034,
+    "sharpe": 0.8362433918058826
+   },
+   "old": {
+    "yearly_pct": 8.425686707617785,
+    "worst_drop_pct": -23.386348773217858,
+    "sharpe": 0.7993502404552083
+   }
+  },
+  "VT": {
+   "winner": {
+    "yearly_pct": 7.139726994520967,
+    "worst_drop_pct": -24.42508910818727,
+    "sharpe": 0.6293376829069134
+   },
+   "hold": {
+    "yearly_pct": 11.758529297063669,
+    "worst_drop_pct": -34.236218984471066,
+    "sharpe": 0.7254751455170871
+   },
+   "old": {
+    "yearly_pct": 5.846710889258722,
+    "worst_drop_pct": -19.866234977781193,
+    "sharpe": 0.6117834034811876
+   }
+  },
+  "VWCE": {
+   "winner": {
+    "yearly_pct": 7.364849558723741,
+    "worst_drop_pct": -26.879262606479347,
+    "sharpe": 0.6569839134011917
+   },
+   "hold": {
+    "yearly_pct": 13.946735740064486,
+    "worst_drop_pct": -21.071428571428598,
+    "sharpe": 1.0098672151361452
+   },
+   "old": {
+    "yearly_pct": 6.102475911597827,
+    "worst_drop_pct": -22.84789089480754,
+    "sharpe": 0.6250156072586408
+   }
+  },
+  "US tech (QQQ)": {
+   "winner": {
+    "yearly_pct": 16.81554229669977,
+    "worst_drop_pct": -25.17512793909121,
+    "sharpe": 0.9799017490569604
+   },
+   "hold": {
+    "yearly_pct": 19.998308643118044,
+    "worst_drop_pct": -35.11872243132542,
+    "sharpe": 0.905063182643064
+   },
+   "old": {
+    "yearly_pct": 12.093543288859854,
+    "worst_drop_pct": -18.317992402431173,
+    "sharpe": 0.8324817969279329
+   }
+  },
+  "US small companies (IWM)": {
+   "winner": {
+    "yearly_pct": 5.0443635171374845,
+    "worst_drop_pct": -34.38922176265561,
+    "sharpe": 0.3980322285137928
+   },
+   "hold": {
+    "yearly_pct": 8.49917999353167,
+    "worst_drop_pct": -41.133290324237734,
+    "sharpe": 0.46881068455596486
+   },
+   "old": {
+    "yearly_pct": -0.02613124596779759,
+    "worst_drop_pct": -32.917083837630265,
+    "sharpe": 0.06761748304249625
+   }
+  },
+  "Developed markets (EFA)": {
+   "winner": {
+    "yearly_pct": 5.472764481888737,
+    "worst_drop_pct": -19.534301032169065,
+    "sharpe": 0.5133613039787371
+   },
+   "hold": {
+    "yearly_pct": 8.869692213916448,
+    "worst_drop_pct": -34.193369323368486,
+    "sharpe": 0.5814108851771204
+   },
+   "old": {
+    "yearly_pct": 3.662785886729081,
+    "worst_drop_pct": -19.838690872298812,
+    "sharpe": 0.4022561629408614
+   }
+  },
+  "Emerging markets (EEM)": {
+   "winner": {
+    "yearly_pct": 3.7617436153688733,
+    "worst_drop_pct": -35.889931088094826,
+    "sharpe": 0.3217669781483711
+   },
+   "hold": {
+    "yearly_pct": 7.403281674205098,
+    "worst_drop_pct": -39.82231916791744,
+    "sharpe": 0.44290202242224147
+   },
+   "old": {
+    "yearly_pct": 3.225330664234205,
+    "worst_drop_pct": -25.36569707812909,
+    "sharpe": 0.30865518530906605
+   }
+  },
+  "Germany (DAX)": {
+   "winner": {
+    "yearly_pct": 5.999441634163416,
+    "worst_drop_pct": -24.656223799928444,
+    "sharpe": 0.5087056190729674
+   },
+   "hold": {
+    "yearly_pct": 8.59800833532014,
+    "worst_drop_pct": -38.7793896516245,
+    "sharpe": 0.5450333531392549
+   },
+   "old": {
+    "yearly_pct": 0.2028875380415629,
+    "worst_drop_pct": -25.09725425892839,
+    "sharpe": 0.07568239444671153
+   }
+  },
+  "UK (FTSE 100)": {
+   "winner": {
+    "yearly_pct": 1.0343793067579377,
+    "worst_drop_pct": -19.18640236492386,
+    "sharpe": 0.1520412210726623
+   },
+   "hold": {
+    "yearly_pct": 4.349955379015102,
+    "worst_drop_pct": -36.60552329617586,
+    "sharpe": 0.36255972267696024
+   },
+   "old": {
+    "yearly_pct": -3.113891507940103,
+    "worst_drop_pct": -42.06818690707187,
+    "sharpe": -0.33496605781801453
+   }
+  },
+  "Japan (Nikkei)": {
+   "winner": {
+    "yearly_pct": 4.000616303976523,
+    "worst_drop_pct": -35.59209063786234,
+    "sharpe": 0.31528492328986774
+   },
+   "hold": {
+    "yearly_pct": 12.59860229605727,
+    "worst_drop_pct": -31.798896508501862,
+    "sharpe": 0.6609944554934725
+   },
+   "old": {
+    "yearly_pct": -0.5916909645970136,
+    "worst_drop_pct": -38.101882837878364,
+    "sharpe": 0.03235151438835915
+   }
+  },
+  "Hong Kong (Hang Seng)": {
+   "winner": {
+    "yearly_pct": 0.1835263242497609,
+    "worst_drop_pct": -55.085925145408446,
+    "sharpe": 0.08539385000558194
+   },
+   "hold": {
+    "yearly_pct": 0.3203365537647107,
+    "worst_drop_pct": -55.70077249304999,
+    "sharpe": 0.12496008291372282
+   },
+   "old": {
+    "yearly_pct": 2.890943843683602,
+    "worst_drop_pct": -22.92661094731573,
+    "sharpe": 0.29411834262986597
+   }
+  }
+ }
+}

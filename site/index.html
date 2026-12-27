@@ -4,44 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Paper trading monitor</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 12l4-5 3 3 6-8' fill='none' stroke='%23257de0' stroke-width='2.2'/></svg>">
+<meta name="description" content="A practice trading bot that uses fake money and real prices.">
+<title>Kontifund</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f2c52'/><path d='M7 21l6-6 4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <div class="wrap bar">
-    <h1>Paper trading monitor</h1>
+    <a class="brand" href="#live">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M7 21l6-6 4 4 8-9"/></svg>
+      Kontifund
+    </a>
     <nav aria-label="Pages">
       <a href="#live">Live</a>
-      <a href="#backtest">Backtest</a>
+      <a href="#results">Past results</a>
+      <a href="#guide">Guide</a>
     </nav>
     <p id="updated" role="status">Loading…</p>
+  </div>
+  <div class="wrap hero" id="hero" hidden>
+    <h1 id="headline"></h1>
+    <p id="subline"></p>
   </div>
 </header>
 
 <main class="wrap">
   <div id="alerts"></div>
 
-  <section id="live" hidden>
+  <section id="page-live" hidden>
     <div id="cards" role="group" aria-label="Choose a fund"></div>
+
+    <details class="panel intro" id="intro" open>
+      <summary>New here? Start with this</summary>
+      <ol class="steps">
+        <li><div><strong>It checks the price</strong>After each market closes, the bot compares every fund's price with its <button class="term" data-term="average">long-term average</button>.</div></li>
+        <li><div><strong>It looks at two lines</strong>Above the <button class="term" data-term="buy line">buy line</button>, prices are rising, so it wants to own the fund. Below the <button class="term" data-term="sell line">sell line</button>, it wants out.</div></li>
+        <li><div><strong>It acts the next morning</strong>It buys or sells when the market next opens. Between the lines, it changes nothing.</div></li>
+      </ol>
+      <p>That's the whole strategy. It aims to sit out long crashes, and it accepts missing some of the good days in return. <a href="#guide">Read the full guide</a></p>
+    </details>
 
     <div class="split">
       <div class="panel">
-        <h2 id="priceTitle"></h2>
+        <h2 id="seesTitle"></h2>
+        <p id="seesText" class="big"></p>
         <div id="priceChart"></div>
-        <p class="note">Shaded days are when both rules were met, so the bot would want to hold.</p>
+        <p class="note"><strong>How to read this:</strong> the shaded stretches are when the bot's rule says to own the fund. They start when the price climbs above the buy line and end when it falls below the sell line.</p>
       </div>
       <div class="panel">
-        <h2>Why</h2>
-        <p id="nextText"></p>
-        <table id="checks" class="plain"></table>
+        <h2>Quick facts</h2>
+        <dl id="facts" class="facts"></dl>
       </div>
     </div>
 
     <div class="panel">
-      <h2>Paper account against buy-and-hold</h2>
-      <div id="accountChart"></div>
+      <h2>Is the bot beating doing nothing?</h2>
+      <p id="raceText" class="big"></p>
+      <div id="raceChart"></div>
+      <p class="note"><strong>Why compare?</strong> <button class="term" data-term="buy and hold">Buying and holding</button> takes no effort. If the bot can't beat it, or at least avoid the big falls, it isn't earning its keep.</p>
     </div>
 
     <div class="panel">
@@ -50,46 +71,83 @@
     </div>
 
     <div class="panel">
-      <h2>Decision log</h2>
-      <p class="note">Written once, after each market close, and never changed.</p>
+      <h2>The bot's diary</h2>
+      <p class="note">One entry after each market close. Entries are never edited, so you can check what the bot said before it knew what happened next.</p>
       <div class="scroll tall"><table id="log"></table></div>
     </div>
   </section>
 
-  <section id="backtest" hidden>
-    <h2 class="lead" id="headline"></h2>
-    <p id="leadText"></p>
-    <div class="panel">
-      <div class="scroll"><table id="overview"></table></div>
-      <p class="note">Returns are per year, after estimated trading costs, with dividends included. Worst drop is the largest fall from a previous high.</p>
-    </div>
+  <section id="page-results" hidden>
     <div id="tabs" role="group" aria-label="Choose a fund"></div>
+    <div id="versus"></div>
     <div class="panel">
       <h2 id="growthTitle"></h2>
       <div id="growthChart"></div>
       <p class="note" id="growthNote"></p>
     </div>
+    <div class="panel" id="crashPanel">
+      <h2>What happened in the big crashes?</h2>
+      <p>This is where the bot's rule is meant to help. Smaller falls are better.</p>
+      <div class="scroll"><table id="crashes"></table></div>
+    </div>
     <div class="panel">
-      <h2>Full results</h2>
+      <h2>How was the rule chosen?</h2>
+      <p id="contestText"></p>
+      <div class="scroll"><table id="contest"></table></div>
+      <p class="note" id="contestNote"></p>
+    </div>
+    <details class="panel">
+      <summary>Would different settings have done better?</summary>
+      <p id="tuningText"></p>
+      <div class="scroll"><table id="tuning"></table></div>
+    </details>
+    <details class="panel">
+      <summary>All the numbers</summary>
       <div class="scroll"><table id="stats"></table></div>
-    </div>
-    <div class="panel">
-      <h2>Was it luck?</h2>
-      <p id="luckText"></p>
-      <div class="scroll"><table id="luck"></table></div>
-    </div>
+    </details>
     <details class="panel">
       <summary id="testTradesTitle"></summary>
       <div class="scroll tall"><table id="testTrades"></table></div>
     </details>
-    <div class="panel">
-      <h2>How the test works</h2>
+    <details class="panel">
+      <summary>How the test works</summary>
       <ul id="method"></ul>
-    </div>
+    </details>
   </section>
 
-  <footer>Fake money, real prices from Yahoo Finance. This page can't place real trades. Not investment advice.</footer>
+  <section id="page-guide" hidden><div class="guide">
+    <div class="panel prose">
+      <h2>What am I looking at?</h2>
+      <p>A robot that practises investing. It follows one simple rule, uses real market prices, and trades with <strong>fake money</strong>. It isn't connected to any bank or broker, so it can't spend a cent.</p>
+      <h2>What can it buy?</h2>
+      <p>Three <button class="term" data-term="fund">funds</button>. Each one is a basket of many companies, so you aren't betting on just one.</p>
+      <ul>
+        <li><strong>SPY</strong> holds about 500 of the largest US companies.</li>
+        <li><strong>VT</strong> holds thousands of companies from around the world, and trades in dollars.</li>
+        <li><strong>VWCE</strong> is much the same idea as VT, but trades in euros on a German exchange.</li>
+      </ul>
+      <h2>How does it decide?</h2>
+      <div id="example"></div>
+      <p id="exampleText"></p>
+      <p>The gap between the lines is called the <button class="term" data-term="buffer">buffer</button>. Without it, the bot would keep buying and selling on every small wobble, and each trade costs money.</p>
+      <h2>Why does it sometimes sit in cash?</h2>
+      <p>It means the price hasn't climbed above the buy line since it last fell below the sell line. Doing nothing is a normal decision here. This rule often goes months, and sometimes years, without a trade.</p>
+      <h2>Is it any good?</h2>
+      <p id="goodText"></p>
+      <h2>Should I copy it with real money?</h2>
+      <p>This page can't tell you that, and it isn't financial advice. Good results in the past don't mean good results in the future, and real investing can lose money.</p>
+      <h2>How often does it update?</h2>
+      <p>About once an hour on weekdays while markets are open, and once a day at weekends. The bot makes one decision per fund each trading day, after that market closes.</p>
+    </div>
+    <div class="panel prose">
+      <h2>Words you'll see</h2>
+      <dl id="glossary"></dl>
+    </div>
+  </div></section>
+
+  <footer>Fake money, real prices from Yahoo Finance. This page can't place real trades, and it isn't financial advice.</footer>
 </main>
+<div id="definition" popover></div>
 <script src="chart.js"></script>
 <script src="app.js"></script>
 </body>
