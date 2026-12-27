@@ -2,3 +2,4 @@ recorded_at,fund,decided_after,close,average,buy_line,sell_line,action,why,rules
 2026-12-27T00:25:45Z,SPY,2026-12-24,740.23,732.8497,754.8352,710.8642,wait,between lines,"200-day average, 3% buffer, 100% invested"
 2026-12-27T00:25:45Z,VT,2026-12-24,150.92,153.2602,157.858,148.6624,wait,between lines,"200-day average, 3% buffer, 100% invested"
 2026-12-27T00:25:45Z,VWCE,2026-12-23,170.36,162.922,167.8097,158.0343,buy,above buy line,"200-day average, 3% buffer, 100% invested"
+2026-12-27T01:48:13Z,ANT,2026-12-24,157.05,126.4705,130.2646,122.6764,buy,above buy line,"20-day average, 3% buffer, 100% invested"
