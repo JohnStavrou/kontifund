@@ -64,7 +64,7 @@ def main():
                         for label, a, b in CRASHES if pd.Timestamp(a) >= prices.index[warmup]],
             "tuning": tuning_check(prices, rules, account, warmup, grid),
             "chart": {"dates": [d.strftime("%Y-%m-%d") for d in weekly.index],
-                      **{k: weekly[k].round(0).tolist() for k in weekly}},
+                      **{k: weekly[k].round(4).tolist() for k in weekly}},
             "trades": runs["rules"].trades,
         }
 

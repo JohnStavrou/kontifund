@@ -58,8 +58,8 @@ def run_fund(name, prices, rules, account, start_date, now):
         "next": {**decisions[-1], "provisional": provisional},
         "position": pos and {"entry_date": day(pos["entry_date"]), "entry_price": pos["entry_price"],
                              "stop_price": pos["stop_price"], "value": pos["value"], "spent": pos["spent"]},
-        "equity": {"dates": [day(d) for d in dates], "rules": [round(v, 2) for v in values],
-                   "hold": [round(v, 2) for v in hold]},
+        "equity": {"dates": [day(d) for d in dates], "rules": [round(v, 4) for v in values],
+                   "hold": [round(v, 4) for v in hold]},
         "trades": [{**t, "entry_date": day(t["entry_date"]), "exit_date": day(t["exit_date"])}
                    for t in run.trades],
         "chart": {"dates": [day(d) for d in recent],

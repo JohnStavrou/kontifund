@@ -13,7 +13,7 @@ stop_loss_pct = 0      # sell if the price falls this far below the purchase pri
 kill_switch_pct = 40   # stop trading for good if the account falls this far from its peak
 
 [account]
-start_cash = 10000
+start_cash = 10            # fake money per fund: dollars for SPY and VT, euros for VWCE
 cost_pct_per_trade = 0.10  # fees + slippage, charged on every buy and every sell
 cash_interest_pct = 0      # yearly interest earned on uninvested cash
 

@@ -11,6 +11,9 @@ const fullDate = d => date(d, { day: "numeric", month: "short", year: "numeric" 
 const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
 const tone = v => v > 0.004 ? "up" : v < -0.004 ? "down" : "";
 
+// Small accounts need cents; on large ones they are just clutter.
+const accountMoney = (currency, start) => money(currency, start < 1000 ? 2 : 0);
+
 let live, test, contest, fund, offline = false;
 
 function table(id, head, rows, empty) {
@@ -33,7 +36,7 @@ function definitions() {
     "sell line": ["Sell line", `${r.buffer_pct}% below the long-term average. When a fund closes below it, the bot sells and waits in cash.`],
     "buffer": ["Buffer", "The gap between the sell line and the buy line. Inside it, the bot sticks with whatever it was already doing."],
     "buy and hold": ["Buy and hold", "Buying once and then leaving it alone, whatever happens. It's the simplest way to invest, and surprisingly hard to beat."],
-    "worst drop": ["Worst drop", "The biggest fall from a high point to the following low. A 50% drop means every 10,000 shrank to 5,000 before recovering."],
+    "worst drop": ["Worst drop", "The biggest fall from a high point to the following low. A 50% drop means every 100 shrank to 50 before recovering."],
     "kill switch": ["Kill switch", `An emergency stop. If the account falls ${r.kill_switch_pct}% from its highest value, the bot sells and stops for good.`],
     ...(r.stop_loss_pct ? { "stop-loss": ["Stop-loss", `If the price falls ${r.stop_loss_pct}% below what the bot paid, it sells straight away.`] } : {}),
     "cash": ["In cash", "The bot owns nothing right now. Its money is waiting on the side, so it can't lose or gain."],
@@ -93,11 +96,11 @@ function renderHero() {
   const stopped = Object.entries(live.funds).filter(([, f]) => f.halted_on).map(([n]) => n);
   if (stopped.length) parts.push("has stopped trading " + list(stopped));
   $("headline").textContent = `The bot ${list(parts)}.`;
-  $("subline").textContent = `This is a practice run with real prices and fake money, so nothing here can cost you anything. Trading ${live.funds[fund].started ? "started" : "starts"} on ${dayName(live.start_date)}, with ${live.account.start_cash.toLocaleString("en-GB")} for each fund.`;
+  $("subline").textContent = `This is a practice run with real prices and fake money, so nothing here can cost you anything. Trading ${live.funds[fund].started ? "started" : "starts"} on ${dayName(live.start_date)}, with ${live.account.start_cash.toLocaleString("en-GB")} dollars or euros for each fund.`;
 }
 
 function renderLive() {
-  const f = live.funds[fund], n = f.next, r = live.rules, start = live.account.start_cash, cash = money(f.currency, 2), whole = money(f.currency, 0);
+  const f = live.funds[fund], n = f.next, r = live.rules, start = live.account.start_cash, cash = money(f.currency, 2), axisMoney = accountMoney(f.currency, start);
   $("cards").replaceChildren(...Object.entries(live.funds).map(([name, g]) => {
     const fmt = money(g.currency, 2), change = (g.price / g.previous_close - 1) * 100, gain = (g.value / start - 1) * 100;
     const moved = el("span", "", signed(change)); moved.className = tone(change); moved.style.display = "inline";
@@ -136,10 +139,10 @@ function renderLive() {
 
   const gap = f.value - f.hold_value;
   $("raceText").textContent = !f.started ? `The race starts on ${dayName(live.start_date)}. From then on, this shows whether the bot does better than buying ${fund} once and leaving it alone.`
-    : Math.abs(gap) < 1 ? "They're level so far."
+    : Math.abs(gap) < .005 ? "They're level so far."
     : `${gap > 0 ? "Yes, so far" : "Not so far"}. The bot is ${cash(Math.abs(gap))} ${gap > 0 ? "ahead of" : "behind"} someone who bought ${fund} on the first day and did nothing since.`;
   if (f.equity.dates.length > 1) lineChart($("raceChart"), {
-    dates: f.equity.dates, format: (v, axis) => (axis ? whole : cash)(v), height: 260, label: `${fund}: the bot's account against buying and holding.`,
+    dates: f.equity.dates, format: (v, axis) => (axis ? axisMoney : cash)(v), height: 260, label: `${fund}: the bot's account against buying and holding.`,
     series: [{ label: "Buy and hold", color: "--hold", values: f.equity.hold }, { label: "The bot", color: "--rules", values: f.equity.rules }],
   });
   else $("raceChart").replaceChildren();
@@ -155,7 +158,7 @@ function renderLive() {
 /* ---------- Past results ---------- */
 
 function renderResults() {
-  const A = test.account, names = Object.keys(test.funds), f = test.funds[fund], s = f.full, cash = money(f.currency, 0), price = money(f.currency, 2);
+  const A = test.account, names = Object.keys(test.funds), f = test.funds[fund], s = f.full, cash = accountMoney(f.currency, A.start_cash), price = money(f.currency, 2);
   const fell = names.filter(n => test.funds[n].full.rules.worst_drop_pct > test.funds[n].full.hold.worst_drop_pct).length;
   const less = names.filter(n => test.funds[n].full.rules.yearly_pct < test.funds[n].full.hold.yearly_pct).length;
   $("headline").textContent = less === names.length ? "In past tests, the bot earned less than doing nothing."
@@ -165,7 +168,7 @@ function renderResults() {
   $("tabs").replaceChildren(...names.map(n => { const b = el("button", "", n); b.type = "button"; b.setAttribute("aria-pressed", n === fund); b.onclick = () => { fund = n; render(); }; return b; }));
   const side = (title, color, v, last) => { const dot = el("span", "dot"); dot.style.background = `var(${color})`;
     return el("div", "panel", el("h2", "", dot, title), el("p", "sub", `${cash(A.start_cash)} in ${f.from.slice(0, 4)} became`), el("p", "value", cash(v.final)),
-      el("p", "", `That's ${pct(v.yearly_pct)} a year on average.`), el("p", "", term("Worst drop", "worst drop"), `: ${pct(Math.abs(v.worst_drop_pct), 0)}. At the low point, every ${cash(10000)} had shrunk to ${cash(10000 * (1 + v.worst_drop_pct / 100))}.`), el("p", "sub", last)); };
+      el("p", "", `That's ${pct(v.yearly_pct)} a year on average.`), el("p", "", term("Worst drop", "worst drop"), `: ${pct(Math.abs(v.worst_drop_pct), 0)}. At the low point, every ${cash(A.start_cash)} had shrunk to ${cash(A.start_cash * (1 + v.worst_drop_pct / 100))}.`), el("p", "sub", last)); };
   $("versus").replaceChildren(side("The bot", "--rules", s.rules, `${s.rules.trades} trades. Invested ${pct(s.rules.invested_pct, 0)} of the time.`), side("Buy and hold", "--hold", s.hold, "1 trade. Invested the whole time."));
 
   $("growthTitle").textContent = `How ${cash(A.start_cash)} in ${fund} would have grown`;
@@ -196,6 +199,7 @@ function renderResults() {
   $("method").replaceChildren(...[
     "The bot decides after each day's close and trades at the next day's open, so it never uses prices it couldn't have known.",
     `Each buy and each sell costs ${A.cost_pct_per_trade}% for fees and small price differences. Taxes are not included.`,
+    "The bot can buy a fraction of a share, so small accounts work. Many brokers charge a minimum fee per trade, which isn't included here and would take a big bite out of a small account.",
     `Money waiting in cash earns ${A.cash_interest_pct ? A.cash_interest_pct + "% a year" : "nothing"}.`,
     `Each purchase uses ${R.position_pct}% of the account.`,
     R.stop_loss_pct ? `The ${R.stop_loss_pct}% stop-loss sells at that price, or at the open if the price starts the day below it.` : "There is no stop-loss. The sell line does that job.",
