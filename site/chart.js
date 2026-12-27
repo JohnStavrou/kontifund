@@ -1,4 +1,5 @@
 // A small line chart: legend, crosshair with one tooltip for all series, optional shading and trade markers.
+// A series may contain nulls where it has no value yet.
 function lineChart(box, { dates, series, format, log = false, shaded, markers = [], label, height = 300 }) {
   const NS = "http://www.w3.org/2000/svg", n = dates.length;
   const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text != null) e.textContent = text; return e; };
@@ -11,7 +12,7 @@ function lineChart(box, { dates, series, format, log = false, shaded, markers = 
   box.replaceChildren(legend, plot);
 
   const W = Math.max(280, plot.clientWidth), H = height, m = { l: 62, r: 68, t: 10, b: 26 };
-  const f = log ? Math.log : v => v, values = series.flatMap(s => s.values);
+  const f = log ? Math.log : v => v, values = series.flatMap(s => s.values).filter(v => v != null);
   let lo = Math.min(...values), hi = Math.max(...values);
   const pad = Math.max((hi - lo) * .06, hi * .004);
   lo = log ? lo * .95 : lo - pad; hi = log ? hi * 1.05 : hi + pad;
@@ -57,7 +58,7 @@ function lineChart(box, { dates, series, format, log = false, shaded, markers = 
   starts.filter((_, k) => k % every === 0).forEach(i => add("text", { x: x(i), y: H - 6, "text-anchor": "middle" }, text(dates[i])));
   add("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: "var(--axis)" });
 
-  series.forEach(s => add("path", { d: s.values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(""), fill: "none", stroke: `var(${s.color})`, "stroke-width": 2, "stroke-linejoin": "round" }));
+  series.forEach(s => add("path", { d: s.values.map((v, i) => v == null ? "" : (i && s.values[i - 1] != null ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(""), fill: "none", stroke: `var(${s.color})`, "stroke-width": 2, "stroke-linejoin": "round" }));
 
   let prev = -Infinity;
   [...series].sort((a, b) => b.values[n - 1] - a.values[n - 1]).forEach(s => {
@@ -81,7 +82,7 @@ function lineChart(box, { dates, series, format, log = false, shaded, markers = 
     at = Math.max(0, Math.min(n - 1, i));
     hair.setAttribute("x1", x(at)); hair.setAttribute("x2", x(at)); hair.setAttribute("visibility", "visible");
     tip.hidden = false;
-    tip.replaceChildren(el("div", "", dates[at]), ...series.map(s => { const row = el("div"); row.append(key(s), el("b", "", format(s.values[at])), el("span", "", s.label)); return row; }));
+    tip.replaceChildren(el("div", "", dates[at]), ...series.filter(s => s.values[at] != null).map(s => { const row = el("div"); row.append(key(s), el("b", "", format(s.values[at])), el("span", "", s.label)); return row; }));
     const left = x(at) > W / 2 ? x(at) - tip.offsetWidth - 12 : x(at) + 12;
     tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, left)) + "px";
   };

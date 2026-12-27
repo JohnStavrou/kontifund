@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="description" content="A practice trading bot that uses fake money and real prices.">
+<meta name="description" content="A practice bot that trades Anthropic stock (ANT) with fake money and real prices.">
 <title>Kontifund</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f2c52'/><path d='M7 21l6-6 4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <link rel="stylesheet" href="style.css">
@@ -33,24 +33,31 @@
   <div id="alerts"></div>
 
   <section id="page-live" hidden>
-    <div id="cards" role="group" aria-label="Choose a fund"></div>
+    <div class="panel decision">
+      <div class="top">
+        <div><p class="sub">The bot's latest decision</p><p class="word" id="word"></p><p id="when"></p></div>
+        <div><p class="sub">ANT price</p><p class="value" id="price"></p><p class="sub" id="move"></p></div>
+        <div><p class="sub">The bot's fake money</p><p class="value" id="account"></p><p class="sub" id="gain"></p></div>
+      </div>
+      <div id="ruler"></div>
+      <p class="why" id="why"></p>
+    </div>
 
     <details class="panel intro" id="intro" open>
       <summary>New here? Start with this</summary>
       <ol class="steps">
-        <li><div><strong>It checks the price</strong>After each market closes, the bot compares every fund's price with its <button class="term" data-term="average">long-term average</button>.</div></li>
-        <li><div><strong>It looks at two lines</strong>Above the <button class="term" data-term="buy line">buy line</button>, prices are rising, so it wants to own the fund. Below the <button class="term" data-term="sell line">sell line</button>, it wants out.</div></li>
-        <li><div><strong>It acts the next morning</strong>It buys or sells when the market next opens. Between the lines, it changes nothing.</div></li>
+        <li><div><strong>It checks the price</strong>After the US market closes each day, the bot compares ANT's price with its <button class="term" data-term="average">recent average</button>.</div></li>
+        <li><div><strong>It looks at two lines</strong>Above the <button class="term" data-term="buy line">buy line</button>, the price is rising, so it wants to own ANT. Below the <button class="term" data-term="sell line">sell line</button>, it wants out.</div></li>
+        <li><div><strong>It acts at the next open</strong>It buys or sells when the market next opens. Between the lines, it changes nothing.</div></li>
       </ol>
-      <p>That's the whole strategy. It aims to sit out long crashes, and it accepts missing some of the good days in return. <a href="#guide">Read the full guide</a></p>
+      <p>It decides every day, but it only trades when a line is crossed, because every trade costs a fee. <a href="#guide">Read the full guide</a></p>
     </details>
 
     <div class="split">
       <div class="panel">
-        <h2 id="seesTitle"></h2>
-        <p id="seesText" class="big"></p>
+        <h2>What the bot sees</h2>
         <div id="priceChart"></div>
-        <p class="note"><strong>How to read this:</strong> the shaded stretches are when the bot's rule says to own the fund. They start when the price climbs above the buy line and end when it falls below the sell line.</p>
+        <p class="note"><strong>How to read this:</strong> the shaded stretches are when the bot's rule says to own ANT. The two lines start later than the price, because the first average needs enough days.</p>
       </div>
       <div class="panel">
         <h2>Quick facts</h2>
@@ -78,29 +85,19 @@
   </section>
 
   <section id="page-results" hidden>
-    <div id="tabs" role="group" aria-label="Choose a fund"></div>
+    <div class="panel">
+      <h2>How did it do on each company?</h2>
+      <p id="companiesText"></p>
+      <div class="scroll"><table id="companies"></table></div>
+      <p class="note" id="companiesNote"></p>
+    </div>
+    <div class="choose"><label for="company">Look closer at</label><select id="company"></select></div>
     <div id="versus"></div>
     <div class="panel">
       <h2 id="growthTitle"></h2>
       <div id="growthChart"></div>
       <p class="note" id="growthNote"></p>
     </div>
-    <div class="panel" id="crashPanel">
-      <h2>What happened in the big crashes?</h2>
-      <p>This is where the bot's rule is meant to help. Smaller falls are better.</p>
-      <div class="scroll"><table id="crashes"></table></div>
-    </div>
-    <div class="panel">
-      <h2>How was the rule chosen?</h2>
-      <p id="contestText"></p>
-      <div class="scroll"><table id="contest"></table></div>
-      <p class="note" id="contestNote"></p>
-    </div>
-    <details class="panel">
-      <summary>Would different settings have done better?</summary>
-      <p id="tuningText"></p>
-      <div class="scroll"><table id="tuning"></table></div>
-    </details>
     <details class="panel">
       <summary>All the numbers</summary>
       <div class="scroll"><table id="stats"></table></div>
@@ -118,26 +115,24 @@
   <section id="page-guide" hidden><div class="guide">
     <div class="panel prose">
       <h2>What am I looking at?</h2>
-      <p>A robot that practises investing. It follows one simple rule, uses real market prices, and trades with <strong>fake money</strong>. It isn't connected to any bank or broker, so it can't spend a cent.</p>
-      <h2>What can it buy?</h2>
-      <p>Three <button class="term" data-term="fund">funds</button>. Each one is a basket of many companies, so you aren't betting on just one.</p>
-      <ul>
-        <li><strong>SPY</strong> holds about 500 of the largest US companies.</li>
-        <li><strong>VT</strong> holds thousands of companies from around the world, and trades in dollars.</li>
-        <li><strong>VWCE</strong> is much the same idea as VT, but trades in euros on a German exchange.</li>
-      </ul>
+      <p>A robot that practises trading one stock. It follows one simple rule, uses real market prices, and trades with <strong>fake money</strong>. It isn't connected to any bank or broker, so it can't spend a cent.</p>
+      <h2>What does it trade?</h2>
+      <p>Only <strong>ANT</strong>, the shares of Anthropic, the company that makes the Claude AI. They have been on the US stock market since 19 November 2026.</p>
+      <p>That makes it riskier than a <button class="term" data-term="fund">fund</button>. If one company in a fund has a bad year, hundreds of others can make up for it. Here, there are no others.</p>
       <h2>How does it decide?</h2>
       <div id="example"></div>
       <p id="exampleText"></p>
       <p>The gap between the lines is called the <button class="term" data-term="buffer">buffer</button>. Without it, the bot would keep buying and selling on every small wobble, and each trade costs money.</p>
-      <h2>Why does it sometimes sit in cash?</h2>
-      <p>It means the price hasn't climbed above the buy line since it last fell below the sell line. Doing nothing is a normal decision here. This rule often goes months, and sometimes years, without a trade.</p>
+      <h2>Why doesn't it trade every day?</h2>
+      <p id="feesText"></p>
+      <h2>Why does it use such a short average?</h2>
+      <p id="shortText"></p>
       <h2>Is it any good?</h2>
       <p id="goodText"></p>
       <h2>Should I copy it with real money?</h2>
-      <p>This page can't tell you that, and it isn't financial advice. Good results in the past don't mean good results in the future, and real investing can lose money.</p>
+      <p>This page can't tell you that, and it isn't financial advice. "Buy" and "Sell" here only describe what the bot does with its fake money. It knows nothing about the company, the news or you, and it will be wrong often. Real investing can lose money.</p>
       <h2>How often does it update?</h2>
-      <p>About once an hour on weekdays while markets are open, and once a day at weekends. The bot makes one decision per fund each trading day, after that market closes.</p>
+      <p>About once an hour while the US market is open, and once a day at weekends. The bot makes one final decision each trading day, after the close.</p>
     </div>
     <div class="panel prose">
       <h2>Words you'll see</h2>

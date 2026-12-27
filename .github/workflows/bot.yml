@@ -2,8 +2,8 @@ name: Paper trading bot
 
 on:
   schedule:            # times are UTC; GitHub may start a run late
-    - cron: "23 7-22 * * 1-5"   # hourly while European and US markets are open
-    - cron: "23 12 * * 0,6"     # once a day at weekends
+    - cron: "23 13-22 * * 1-5"  # hourly while the US market is open
+    - cron: "23 12 * * 0,6"      # once a day at weekends
   workflow_dispatch:   # the "Run workflow" button
   push:
     branches: [main]

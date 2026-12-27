@@ -1,7 +1,7 @@
 """Trading rule and simulation.
 
 The rule: buy once the price closes above the buy line, sell once it closes below the sell line.
-The lines sit a small buffer above and below the long-term average price.
+The lines sit a small buffer above and below the average price of the last trend_days days.
 
 Order of events each day:
   1. At the open, carry out whatever was decided at the previous close.
@@ -38,6 +38,7 @@ class Account:
     start_cash: float = 10_000
     cost_pct_per_trade: float = 0.10
     cash_interest_pct: float = 0
+    fee_per_trade: float = 0           # a fixed amount, on top of the percentage
 
 
 @dataclass
@@ -78,7 +79,7 @@ def simulate(prices, rules, account, start, end=None) -> Result:
     dates = prices.index
     opens, lows, closes = (prices[c].to_numpy() for c in ("Open", "Low", "Close"))
     above, below = closes > at["buy_line"].to_numpy(), closes < at["sell_line"].to_numpy()
-    cost = account.cost_pct_per_trade / 100
+    cost, fee = account.cost_pct_per_trade / 100, account.fee_per_trade
     daily_interest = (1 + account.cash_interest_pct / 100) ** (1 / 252) - 1
 
     cash, units = float(account.start_cash), 0.0
@@ -104,7 +105,7 @@ def simulate(prices, rules, account, start, end=None) -> Result:
 
     def sell(i, price, reason):
         nonlocal cash, units, entry
-        proceeds = units * price * (1 - cost)
+        proceeds = units * price * (1 - cost) - fee
         cash += proceeds
         trades.append({**entry, "exit_date": dates[i], "exit_price": price, "reason": reason,
                        "profit": proceeds - entry["spent"],
@@ -115,9 +116,9 @@ def simulate(prices, rules, account, start, end=None) -> Result:
         cash *= 1 + daily_interest
         if order == "sell":
             sell(i, opens[i], "kill switch" if halted_on is not None else "fell below the sell line")
-        elif order == "buy":
+        elif order == "buy" and cash * rules.position_pct / 100 > fee:
             spent = cash * rules.position_pct / 100
-            units = spent / (opens[i] * (1 + cost))
+            units = (spent - fee) / (opens[i] * (1 + cost))
             cash -= spent
             entry = {"entry_date": dates[i], "entry_price": opens[i], "spent": spent}
             stop = opens[i] * (1 - rules.stop_loss_pct / 100) if rules.stop_loss_pct else 0.0
@@ -154,7 +155,8 @@ def simulate(prices, rules, account, start, end=None) -> Result:
 def buy_and_hold(prices, account, start, end=None) -> Result:
     """Put everything in at the first open and never sell."""
     end = len(prices) if end is None else end
-    units = account.start_cash / (prices["Open"].iloc[start] * (1 + account.cost_pct_per_trade / 100))
+    price = prices["Open"].iloc[start] * (1 + account.cost_pct_per_trade / 100)
+    units = (account.start_cash - account.fee_per_trade) / price
     return Result(units * prices["Close"].iloc[start:end], [], None, end - start, account.start_cash)
 
 

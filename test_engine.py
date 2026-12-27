@@ -57,6 +57,20 @@ def test_costs_are_charged_on_both_sides():
     assert r.equity.iloc[-1] == pytest.approx(1000 / (11.5 * 1.01) * 9.4 * 0.99)
 
 
+def test_fixed_fee_is_charged_on_both_sides():
+    p = frame([10, 10, 10, 11, 12, 9.5, 9, 9], opens=[10, 10, 10, 10, 11.5, 12, 9.4, 9])
+    account = Account(500, 0, fee_per_trade=1)
+    r = simulate(p, Rules(**TINY, kill_switch_pct=None), account, 3)
+    assert r.equity.iloc[-1] == pytest.approx(499 * 9.4 / 11.5 - 1)
+    assert r.trades[0]["profit"] == pytest.approx(r.equity.iloc[-1] - 500)
+    assert buy_and_hold(p, account, 3).equity.iloc[-1] == pytest.approx(499 * 9 / 10)
+
+
+def test_an_account_smaller_than_the_fee_does_not_trade():
+    r = simulate(frame([10, 10, 10, 11, 12, 13]), Rules(**TINY), Account(1, 0, fee_per_trade=1), 3)
+    assert not r.trades and r.equity.iloc[-1] == 1
+
+
 def test_position_size_leaves_the_rest_in_cash():
     p = frame([10, 10, 10, 11, 12, 13], opens=[10, 10, 10, 10, 10, 12])
     r = simulate(p, Rules(**TINY, position_pct=25, kill_switch_pct=None), FREE, 3)
