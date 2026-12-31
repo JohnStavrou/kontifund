@@ -5,3 +5,4 @@ recorded_at,fund,decided_after,close,average,buy_line,sell_line,action,why,rules
 2026-12-27T01:48:13Z,ANT,2026-12-24,157.05,126.4705,130.2646,122.6764,buy,above buy line,"20-day average, 3% buffer, 100% invested"
 2026-12-28T23:26:09Z,ANT,2026-12-28,154.16,129.5845,133.472,125.697,hold,above buy line,"20-day average, 3% buffer, 100% invested"
 2026-12-30T20:19:18Z,ANT,2026-12-29,150.34,131.779,135.7324,127.8256,hold,above buy line,"20-day average, 3% buffer, 100% invested"
+2026-12-31T20:36:46Z,ANT,2026-12-30,153.37,133.9095,137.9268,129.8922,hold,above buy line,"20-day average, 3% buffer, 100% invested"
